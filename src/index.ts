@@ -346,7 +346,7 @@ function registerTools(server: McpServer) {
       sender: z.string().optional().describe("Depositor / creator wallet (0x, 40 hex)"),
       recipient: z.string().optional().describe("Beneficiary wallet (0x, 40 hex)"),
       locker: z.string().optional().describe("Locker contract address (0x, 40 hex)"),
-      family: z.string().optional().describe("pinklock | teamfinance | teamfinance-nft | uncx-v2-lp | uncx-v3-lp | uncx-vesting | vesting-fork | goplus | titan | titan-position | titan-vesting | hoodlock | hoodlock-vesting | sablier"),
+      family: z.string().optional().describe("pinklock | teamfinance | teamfinance-nft | uncx-v2-lp | uncx-v3-lp | uncx-vesting | vesting-fork | goplus | titan | titan-position | titan-vesting | hoodlock | hoodlock-vesting | sablier | stonkbrokers-vesting"),
       kind: z.enum(["lock", "vesting"]).optional(),
       subject: z.enum(["token", "lp", "all"]).optional().describe("token (default) excludes LP locks; lp = only LP locks; all = both"),
       status: z.enum(["active", "completed"]).optional(),
