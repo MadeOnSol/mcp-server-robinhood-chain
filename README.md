@@ -13,7 +13,7 @@
 > families, not every swap. Without the opt-in the tool inventory is
 > unchanged. A hosted endpoint is also available at
 > `https://madeonsol.com/api/agent-gateway/mcp` (Bearer `msk_` key, no MCP
-> OAuth). [Gateway contract](../../docs/agent-gateway.md).
+> OAuth). [Gateway contract](https://madeonsol.com/agent-gateway/docs).
 
 The hosted `/api/agent-gateway/mcp` transport uses per-request
 account keys and custom Authorization headers. It does not implement MCP OAuth;
@@ -37,7 +37,7 @@ RHC coverage is **bundled into every tier at no extra cost**. Get a free API key
 
 > **0.5.0** — version alignment with the wider RHC SDK release: the stream channel names were corrected in the TS/Python/Rust SDKs (the RHC firehose channel is `rhc:dex_trades`; the server accepts `rhc:trades` only as a deprecated alias of it). This MCP server exposes REST tools, not WebSocket channels, so no tool behavior changed — the `rhc_trades` tool (the `GET /rhc/trades` tape) is unaffected.
 
-> **Key-mode only.** Authenticate with an `msk_` Bearer API key (`MADEONSOL_API_KEY`). Robinhood Chain does have a keyless x402 pay-per-call rail — now 10 endpoints (grew from the original 6), documented at [madeonsol.com/robinhood/x402](https://madeonsol.com/robinhood/x402) — but it is not part of this server.
+> **Key-mode only.** Authenticate with an `msk_` Bearer API key (`MADEONSOL_API_KEY`). Robinhood Chain does have a keyless x402 pay-per-call rail — now 13 endpoints (grew from the original 6), documented at [madeonsol.com/robinhood/x402](https://madeonsol.com/robinhood/x402) — but it is not part of this server.
 
 > **Server update 2026-10-04 (no package change needed): RHC copy-trade rules follow any valid source wallet.** `source_wallets` no longer have to be tracked KOL wallets (`/rhc/kol/wallets`): any valid `0x` wallet fires, KOL membership is optional enrichment, and copy-trade sources do not use Wallet Tracker quota. Each rule reports `source_admission` (`any_wallet`) and `operational_state` (`eligible`, or an infrastructure state `monitoring_pending` / `monitoring_unavailable` / `source_capacity_unavailable`). `source_wallets_tracked` / `source_wallets_untracked`, `no_tracked_sources` and the `untracked_source_wallets` warning are legacy, still filled. Existing rules work without editing. Limits are unchanged: PRO 3 rules × 5 wallets, ULTRA 20 × 50, BUSINESS 100 × 250.
 
@@ -104,9 +104,9 @@ Everyone holding the local token acts as the **same operator**, including access
 
 The Docker image uses the same loopback restriction and requires both environment credentials. Its healthcheck authenticates without putting the token in the URL. It does not support a publicly published Docker port; use stdio or a client in the same trusted network namespace.
 
-## Tools — all 64 Robinhood Chain routes
+## Tools — all 73 Robinhood Chain routes
 
-Each tool maps 1:1 to a Robinhood Chain v1 API route. **49 are reads** (GET, plus the two batch tools which POST an address list only because it is too long for a query string) and **15 genuinely write** (POST / PATCH / DELETE on the rule engines, plus the three wallet-watchlist mutations) — those are marked ✍️ / 🗑️ below and carry non-`readOnly` MCP annotations, so a well-behaved client will not call them speculatively. Fields are EVM-native.
+Each tool maps 1:1 to a Robinhood Chain v1 API route. **58 are reads** (GET, plus the two batch tools which POST an address list only because it is too long for a query string) and **15 genuinely write** (POST / PATCH / DELETE on the rule engines, plus the three wallet-watchlist mutations) — those are marked ✍️ / 🗑️ below and carry non-`readOnly` MCP annotations, so a well-behaved client will not call them speculatively. Fields are EVM-native.
 
 ### Reads
 
@@ -118,6 +118,7 @@ Each tool maps 1:1 to a Robinhood Chain v1 API route. **49 are reads** (GET, plu
 | `rhc_kol_profile` | `/api/v1/rhc/kol/{wallet}` | BASIC | Single KOL profile — stats over last 200 trades + 50 recent |
 | `rhc_kol_coordination` | `/api/v1/rhc/kol/coordination` | BASIC | Full-window SQL KOL consensus (15m/1h/6h/24h/7d), not the 1,000-trade hot-token sample — net ETH, time-to-consensus and per-KOL breakdown |
 | `rhc_kol_first_touches` | `/api/v1/rhc/kol/first-touches` | BASIC | Earliest KOL buy per token (discovery signal) — MC at entry, token age, `tx_hash`. `evm_address` on ULTRA only |
+| `rhc_kol_scout_leaderboard` | `/api/v1/rhc/kol/scouts/leaderboard` | PRO+ | Which tracked KOLs are first into tokens other KOLs then follow (30-day first touches, swarm rates) |
 | `rhc_trades` | `/api/v1/rhc/trades` | PRO+ | DEX trade tape — Uniswap v2/v3/v4 swaps with the effective `trader_eoa` + MEV fields |
 | `rhc_lp_events` | `/api/v1/rhc/lp-events` | PRO+ | Liquidity **removals** feed (the rug signal) — v2/v3 `Burn` + v4 negative `ModifyLiquidity`, raw uint256 strings, `provider_is_token_deployer`. Removals only, adds are not persisted |
 | `rhc_tokens` | `/api/v1/rhc/tokens` | PRO+ | Token discovery — MC, liquidity, peak MC + drawdown, launchpad, deployer tier |
@@ -129,15 +130,23 @@ Each tool maps 1:1 to a Robinhood Chain v1 API route. **49 are reads** (GET, plu
 | `rhc_token_buyer_quality` | `/api/v1/rhc/tokens/{address}/buyer-quality` | BASIC | 0–100 early-buyer quality with bundle-buyer + dump-cluster legs |
 | `rhc_token_batch_buyer_quality` | `POST /api/v1/rhc/tokens/batch/buyer-quality` | BASIC | Buyer quality for **up to 20** tokens in one call (cap is 20, *not* 50 — it's a per-token cohort computation) |
 | `rhc_token_bundle` | `/api/v1/rhc/tokens/{address}/bundle` | BASIC | Launch-bundle detection (`same_block`) + how much the cohort still holds |
+| `rhc_token_bundles` | `/api/v1/rhc/tokens/{address}/bundles` | PRO+ | Every coordinated buy cluster in a window, launch and later, with held-now and exit progress |
+| `rhc_token_bundle_share` | `/api/v1/rhc/tokens/{address}/bundle-share` | PRO+ | `bundled_pct_of_supply_now` from `balanceOf` on our node; null with a reason unless every account was read |
+| `rhc_token_kol_trades` | `/api/v1/rhc/tokens/{address}/kol-trades` | BASIC (`include_balances` PRO+) | Every tracked-KOL trade on one token, newest first, keyset paged |
+| `rhc_token_early_buyers` | `/api/v1/rhc/tokens/{address}/early-buyers` | PRO+ | First buyers of a token, ranked, with still-holding status |
 | `rhc_token_top_traders` | `/api/v1/rhc/tokens/{address}/top-traders` | PRO+ | Top traders by **realized** ETH flow (`net_eth` = sell − buy, *not* PnL) + wallet reputation |
 | `rhc_token_flow` | `/api/v1/rhc/tokens/{address}/flow` | PRO+ | Net buy/sell by mutually-exclusive cohort — positive `net_eth` means that cohort **distributed** |
 | `rhc_token_peak_history` | `/api/v1/rhc/tokens/{address}/peak-history` | PRO+ | Peak MC, drawdown, high-water curve — `peak_mc_usd_recorded` vs `peak_mc_usd_observed` |
 | `rhc_token_risk` | `/api/v1/rhc/tokens/{address}/risk` | PRO+ | EVM-native risk computed live — proxy upgradeability, LP custody, uncached honeypot sell-sim |
 | `rhc_token_holders` | `/api/v1/rhc/tokens/{address}/holders` | PRO+ | Exact holders + concentration from Transfer-log replay, reconciled against `totalSupply()`. Check `verified` first. `holder_growth` (1h/24h/7d): `entered`, `entered_still_holding`, `exited`, `net` ≈ Δ `holder_count` |
+| `rhc_token_locks` | `/api/v1/rhc/tokens/locks` | PRO+ | Newest lock / vesting contracts created across all tokens (create-only; withdrawals not tracked) |
+| `rhc_token_lock_summary` | `/api/v1/rhc/tokens/{address}/locks` | PRO+ | Every lock / vesting contract on one token with a live locked / next-unlock summary |
+| `rhc_token_unlocks` | `/api/v1/rhc/tokens/unlocks` | PRO+ | Upcoming unlock events across all active lock / vesting contracts |
 | `rhc_deployer_leaderboard` | `/api/v1/rhc/deployer-hunter/leaderboard` | BASIC | 99k+ deployers ranked by reputation — `graduation_rate` ($40K), `runner_rate` ($100K); tier rides `runner_rate` |
 | `rhc_deployer_profile` | `/api/v1/rhc/deployer-hunter/{address}` | BASIC | Single deployer profile + 50 most recent tokens |
 | `rhc_deployer_tokens` | `/api/v1/rhc/deployer-hunter/{address}/tokens` | BASIC | Paginated launch history with live + peak MC (`sort=peak_mc_usd` is page-scoped) |
 | `rhc_deployer_history` | `/api/v1/rhc/deployer-hunter/{address}/history` | PRO+ | Deep-paginated deploy history (up to 1000/page) with an exact total |
+| `rhc_deployer_activity` | `/api/v1/rhc/deployer-hunter/{address}/activity` | PRO+ | Launches and own-token dev buys/sells as one timeline |
 | `rhc_deployer_trajectory` | `/api/v1/rhc/deployer-hunter/{address}/trajectory` | BASIC | Improving or declining? Streaks, 10-launch rolling success curve, best/worst stretch. Success = $40K graduation |
 | `rhc_deployer_best_tokens` | `/api/v1/rhc/deployer-hunter/best-tokens` | BASIC | Highest peak-MC tokens launched by `elite`/`good` deployers in the window |
 | `rhc_deployer_stats` | `/api/v1/rhc/deployer-hunter/stats` | BASIC | Chain-wide summary — tier populations, spam share, alert volume, active `tier_rules` |
@@ -189,7 +198,7 @@ These **mutate server state**, consume per-tier quota and fire webhooks. They ar
 | Engine | PRO | ULTRA | BUSINESS |
 |---|---|---|---|
 | Copy-trade rules (source wallets each) | 3 (5) | 20 (50) | 100 (250) |
-| Price alerts (active) | 5 | 25 | 125 |
+| Price alerts (active) | 5 | 50 | 150 |
 | Coordination rules | 5 | 20 | 100 |
 | First-touch subscriptions | — | 10 | 50 |
 
