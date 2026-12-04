@@ -943,12 +943,12 @@ function registerTools(server: McpServer) {
   );
 
   /* ── Wallet tracker / watchlist (PRO+) ──
-   * Quotas are PER CHAIN — PRO 50 / ULTRA 100 / BUSINESS 500 RHC wallets,
+   * Quotas are PER CHAIN — PRO 50 / ULTRA 250 / BUSINESS 1,000 RHC wallets,
    * independent of the Solana watchlist. */
 
   server.tool(
     "rhc_wallet_tracker_list",
-    "List the wallets on your Robinhood Chain watchlist. Quotas are PER CHAIN — PRO 50 / ULTRA 100 / BUSINESS 500 RHC wallets, independent of your Solana watchlist, so adopting RHC never shrinks an existing Solana list. Returns each wallet_address, label and added_at, plus count/limit/remaining. Tier: PRO+.",
+    "List the wallets on your Robinhood Chain watchlist. Quotas are PER CHAIN — PRO 50 / ULTRA 250 / BUSINESS 1,000 RHC wallets, independent of your Solana watchlist, so adopting RHC never shrinks an existing Solana list. Returns each wallet_address, label and added_at, plus count/limit/remaining. Tier: PRO+.",
     {},
     readOnly,
     async () => ({
@@ -1129,7 +1129,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_price_alerts_list",
-    "List your Robinhood Chain price alerts — market-cap dip/recovery alerts on a single RHC token. Returns baseline_mc_usd (captured when the alert was created), drop_pct, recovery_pct, status, dip_low_mc_usd, dip_fired_at, delivery_mode, is_active, expires_at. TIMING: RHC alerts are evaluated as trades land on the chain trade feed (rhc:dex_trade), with price-table polls (5 s / 60 s) and a trade-tape replay as safety nets. They fire within a few seconds, NOT sub-second like the Solana price alerts. Quota is PER CHAIN and does not consume the Solana price-alert budget: PRO 5 active, ULTRA 25, BUSINESS 125. Tier: PRO+. For raw per-token price ticks instead of threshold alerts, a WebSocket client subscribes to the rhc:token_prices channel (address-scoped, filters.addresses, 25/100/250 per connection): one snapshot per address, then ticks at most every 250 ms, each with quality fresh | stale | unreliable and a reason.",
+    "List your Robinhood Chain price alerts — market-cap dip/recovery alerts on a single RHC token. Returns baseline_mc_usd (captured when the alert was created), drop_pct, recovery_pct, status, dip_low_mc_usd, dip_fired_at, delivery_mode, is_active, expires_at. TIMING: RHC alerts are evaluated as trades land on the chain trade feed (rhc:dex_trade), with price-table polls (5 s / 60 s) and a trade-tape replay as safety nets. They fire within a few seconds, NOT sub-second like the Solana price alerts. Quota is PER CHAIN and does not consume the Solana price-alert budget: PRO 5 active, ULTRA 50, BUSINESS 150. Tier: PRO+. For raw per-token price ticks instead of threshold alerts, a WebSocket client subscribes to the rhc:token_prices channel (address-scoped, filters.addresses, 25/100/250 per connection): one snapshot per address, then ticks at most every 250 ms, each with quality fresh | stale | unreliable and a reason.",
     {},
     readOnly,
     async () => ({
@@ -1139,7 +1139,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_price_alerts_create",
-    "CREATE a Robinhood Chain price alert (POST — this writes and consumes quota). Fires when the token's market cap falls drop_pct below the baseline captured AT CREATION TIME, and optionally again when it recovers recovery_pct off the dip low. TIMING: evaluation is event-driven off the chain trade feed, with price-table polls and a trade-tape replay as safety nets. Latency is a few seconds (the chain trade flush is about 2 s), so do NOT assume parity with Solana's sub-second alerts. The response's evaluation block says mode 'event_driven'. The token must already be tracked with a market cap on RHC or the call returns 400. Returns webhook_secret EXACTLY ONCE when delivery_mode includes 'webhook'. Active-alert quota is PER CHAIN (PRO 5, ULTRA 25, BUSINESS 125); exceeding it returns 409. Tier: PRO+.",
+    "CREATE a Robinhood Chain price alert (POST — this writes and consumes quota). Fires when the token's market cap falls drop_pct below the baseline captured AT CREATION TIME, and optionally again when it recovers recovery_pct off the dip low. TIMING: evaluation is event-driven off the chain trade feed, with price-table polls and a trade-tape replay as safety nets. Latency is a few seconds (the chain trade flush is about 2 s), so do NOT assume parity with Solana's sub-second alerts. The response's evaluation block says mode 'event_driven'. The token must already be tracked with a market cap on RHC or the call returns 400. Returns webhook_secret EXACTLY ONCE when delivery_mode includes 'webhook'. Active-alert quota is PER CHAIN (PRO 5, ULTRA 50, BUSINESS 150); exceeding it returns 409. Tier: PRO+.",
     {
       token_address: z.string().describe("RHC token address (0x, 40 hex). Must be a token we already price"),
       drop_pct: z.number().min(0.01).max(99.99).describe("Percent drop from the creation-time baseline MC that fires the dip (0.01-99.99)"),
