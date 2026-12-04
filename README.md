@@ -134,7 +134,7 @@ Each tool maps 1:1 to a Robinhood Chain v1 API route. **58 are reads** (GET, plu
 | `rhc_token_bundle_share` | `/api/v1/rhc/tokens/{address}/bundle-share` | PRO+ | `bundled_pct_of_supply_now` from `balanceOf` on our node; null with a reason unless every account was read |
 | `rhc_token_kol_trades` | `/api/v1/rhc/tokens/{address}/kol-trades` | BASIC (`include_balances` PRO+) | Every tracked-KOL trade on one token, newest first, keyset paged |
 | `rhc_token_early_buyers` | `/api/v1/rhc/tokens/{address}/early-buyers` | PRO+ | First buyers of a token, ranked, with still-holding status |
-| `rhc_token_top_traders` | `/api/v1/rhc/tokens/{address}/top-traders` | PRO+ | Top traders by **realized** ETH flow (`net_eth` = sell − buy, *not* PnL) + wallet reputation |
+| `rhc_token_top_traders` | `/api/v1/rhc/tokens/{address}/top-traders` | PRO+ | Wallets by **observed ETH flow** (`net_eth` = sell − buy, not profit); separate FIFO profit can be partial |
 | `rhc_token_flow` | `/api/v1/rhc/tokens/{address}/flow` | PRO+ | Net buy/sell by mutually-exclusive cohort — positive `net_eth` means that cohort **distributed** |
 | `rhc_token_peak_history` | `/api/v1/rhc/tokens/{address}/peak-history` | PRO+ | Peak MC, drawdown, high-water curve — `peak_mc_usd_recorded` vs `peak_mc_usd_observed` |
 | `rhc_token_risk` | `/api/v1/rhc/tokens/{address}/risk` | PRO+ | EVM-native risk computed live — proxy upgradeability, LP custody, uncached honeypot sell-sim |

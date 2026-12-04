@@ -515,7 +515,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_token_buyer_quality",
-    "Robinhood Chain early-buyer quality — a 0–100 read on a token's earliest distinct buyer cohort (first 20): win-rate, KOL-presence, bot-domination and bundle-buyer legs, plus the informational dump-cluster ensemble (dump_cluster_count flags the pattern but does not move the score). Neutral score (50) with a note when the token has no buyer history yet. Tier: BASIC.",
+    "Robinhood Chain early-buyer quality — a 0–100 read on a token's earliest distinct buyer cohort (first 20): win-rate, KOL-presence, bot-domination and bundle-buyer legs, plus the informational dump-cluster ensemble (dump_cluster_count flags the pattern but does not move the score). bot_dominated = more than half of the first 20 distinct buyers carry a wallet-level likely_bot label; wash/volume bots that start later or trade from fresh wallets are NOT detected, so false does not mean the token is not botted. Neutral score (50) with a note when the token has no buyer history yet. Tier: BASIC.",
     {
       address: z.string().describe("Token address (0x, 40 hex)"),
       include_balances: z.boolean().optional().describe("PRO+: add dump_cluster_held_now — what the dump-cluster wallets counted in dump_cluster_count hold now (balanceOf), totals only when every wallet was read"),
@@ -598,7 +598,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_token_top_traders",
-    "Top traders of one Robinhood Chain token, ranked by REALIZED ETH flow, enriched with wallet reputation (win_rate, likely_bot, is_known_kol, kol_name), dump-cluster membership and early-buyer rank. CRITICAL: net_eth is sell_eth MINUS buy_eth — realized flow, NOT PnL. It does not value a trader's remaining bag, so a wallet that bought and still holds ranks LAST, not first. Do not present net_eth as profit. For FIFO cost-basis PnL use the wallet PnL endpoint instead. Tier: PRO+ (50 rows; ULTRA/BUSINESS raises the cap to 200).",
+    "Wallets ranked by observed ETH flow on one Robinhood Chain token, with reputation and early-buyer context. net_eth = sell_eth minus buy_eth: cashflow, NOT profit. A wallet can sell transferred tokens without an observed buy, or still hold tokens it bought. Each row has a separate fifo.realized_pnl_eth for sales with an observed purchase cost; pnl_coverage describes only that profit field. Tier: PRO+ (50 rows; ULTRA/BUSINESS 200).",
     {
       address: z.string().describe("Token address (0x, 40 hex)"),
       limit: z.number().int().min(1).max(200).optional().describe("Rows (capped 50 on PRO, 200 on ULTRA/BUSINESS)"),
@@ -612,7 +612,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_token_early_buyers",
-    "First buyers of a Robinhood Chain token, ranked, with still-holding status. Previously only readable as a count inside a wallet profile ('this wallet was an early buyer of N tokens') — this is the per-token ranked list. Added 2026-09-10. Tier: PRO+.",
+    "First buyers of a Robinhood Chain token, ranked, with holding evidence. The legacy realized_eth field is observed sell-minus-buy ETH flow, not FIFO profit, even when position is closed. still_holding depends on verified holder data; verify_current_balances requests a pinned on-chain check. Tier: PRO+.",
     {
       address: z.string().describe("Token address (0x, 40 hex)"),
       limit: z.number().int().min(1).max(20).optional().describe("Rows, capped at 20 (default 20)"),
@@ -654,7 +654,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_token_risk",
-    "EVM-native risk assessment for a Robinhood Chain token, computed LIVE against a self-hosted RHC node. THIS IS NOT THE SOLANA RISK MODEL: EVM has no mint or freeze authority. Across 300 random RHC tokens only 2.3% even expose an owner() function and 0% expose mint in their own bytecode — so an ABSENT capability flag is the NORM and is NOT a safety signal. Never tell a user a token is safe because can_mint is false. The signals that actually discriminate are proxy upgradeability, LP custody and above all sellability: sellability.sellable is simulated at the chain head through the router and is never cached, because whether a token can be sold changes the moment an owner flips a setting. 'no' means bought-but-cannot-sell (honeypot-shaped). Note owner.model 'none' (no owner function exists at all) is a DIFFERENT answer from 'renounced'. lp_custody is only read for uniswap-v2 pools; v3/v4 liquidity sits in an LP NFT and reports 'unknown' rather than being guessed. Tier: PRO+.",
+    "EVM-native risk assessment for a Robinhood Chain token, computed LIVE against a self-hosted RHC node. THIS IS NOT THE SOLANA RISK MODEL: EVM has no mint or freeze authority. Across 300 random RHC tokens only 2.3% even expose an owner() function and 0% expose mint in their own bytecode — so an ABSENT capability flag is the NORM and is NOT a safety signal. Never tell a user a token is safe because can_mint is false. The signals that actually discriminate are proxy upgradeability, LP custody and above all sellability: sellability.sellable is simulated at the chain head through the router and is never cached, because whether a token can be sold changes the moment an owner flips a setting. 'no' means bought-but-cannot-sell (honeypot-shaped). The sell runs from a FRESH TEST WALLET (sellability.simulation.wallet_scope 'synthetic_fresh_wallet'): 'yes' holds for that wallet, route, amount and block only and does NOT prove an existing holder can sell; owner-set per-wallet blocks, allow/deny lists, holding-time, launch-age or volume limits and later rate changes are invisible to it. Measured tax sides carry the same scope (taxes.buy/sell.wallet_scope); a declared Flap rate has none. Note owner.model 'none' (no owner function exists at all) is a DIFFERENT answer from 'renounced'. lp_custody is only read for uniswap-v2 pools; v3/v4 liquidity sits in an LP NFT and reports 'unknown' rather than being guessed. SCOPE TODAY: score (0-100, higher is better) covers contract capabilities and sellability only; holder concentration, deployer reputation, LP removals, bots, taxes and depth do not move it yet, so a botted or heavily taxed token can still score 100. Never present score alone as 'safe'. (Risk v2 will widen score to holders, deployer, LP removals, bots and taxes, with a green/orange/red colour and alerts; still evidence, not a guarantee.) band, top10_pct, deployer_pct, transfer_fee_bps and bot_dominated are not on this response yet: use rhc_token_holders (concentration.top10_share, concentration.deployer_pct, nested ratios 0-1) and rhc_token_buyer_quality (quality.breakdown.bot_dominated). TAXES: when the server enables it the response carries taxes + buy_tax_bps / sell_tax_bps, measured on the token's own venue at one block from the same fresh test wallet (10000 = a sell delivers nothing); absent means not measured, null means unknown, never read either as 0 tax. sellable 'yes' says nothing about taxes. Tier: PRO+.",
     {
       address: z.string().describe("Token address (0x, 40 hex)"),
     },
@@ -666,7 +666,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_token_holders",
-    "Exact holder set and concentration for a Robinhood Chain token. Balances are folded from ERC-20 Transfer logs — NOT derived from trades — and reconciled against on-chain totalSupply() at a pinned block. ALWAYS CHECK verified FIRST: false means the reconstruction is incomplete for that token and unverified_reason explains why (a token that only recently became liquid legitimately has partial history); do not present unverified numbers as exact. Concentration (top1/top10/top50 share, hhi, deployer_pct) EXCLUDES liquidity pools and burn addresses from the circulating denominator, because the largest holder of a token is normally its own pool; those are reported separately as pool_held_pct and burned_pct. balance is a raw uint256 returned as a decimal STRING — never coerce it to a float, it exceeds 2^53. Holder addresses may be ERC-4337 smart accounts, so holder_count is not a headcount of people. holder_growth.{1h,24h,7d} reports entered (first Transfer at-or-after the window's cutoff_block), entered_still_holding, exited (pre-existing holders whose last Transfer in the window left them at zero) and net = entered_still_holding − exited ≈ change in holder_count — pools/burns excluded; a window is null only when the chain had no ingested trades in it, the whole object null only if the growth read failed. Tier: PRO+ (50 rows; ULTRA/BUSINESS raises the cap to 200).",
+    "Exact holder set and concentration for a Robinhood Chain token. Balances are folded from ERC-20 Transfer logs — NOT derived from trades — and reconciled against on-chain totalSupply() at a pinned block. ALWAYS CHECK verified FIRST: false means the reconstruction is incomplete for that token and unverified_reason explains why (a token that only recently became liquid legitimately has partial history); do not present unverified numbers as exact. Concentration (top1/top10/top50 share, hhi, deployer_pct) EXCLUDES liquidity pools and burn addresses from the circulating denominator, because the largest holder of a token is normally its own pool; those are reported separately as pool_held_pct and burned_pct. concentration is a NESTED object (read concentration.top10_share, not top10_share) and every value in it is a ratio 0-1, including the fields named _pct; pool_held_pct and burned_pct are shares of all positive balances. balance is a raw uint256 returned as a decimal STRING — never coerce it to a float, it exceeds 2^53. Holder addresses may be ERC-4337 smart accounts, so holder_count is not a headcount of people. holder_growth.{1h,24h,7d} reports entered (first Transfer at-or-after the window's cutoff_block), entered_still_holding, exited (pre-existing holders whose last Transfer in the window left them at zero) and net = entered_still_holding − exited ≈ change in holder_count — pools/burns excluded; a window is null only when the chain had no ingested trades in it, the whole object null only if the growth read failed. Tier: PRO+ (50 rows; ULTRA/BUSINESS raises the cap to 200).",
     {
       address: z.string().describe("Token address (0x, 40 hex)"),
       limit: z.number().int().min(1).max(200).optional().describe("Rows (capped 50 on PRO, 200 on ULTRA/BUSINESS)"),
@@ -852,13 +852,13 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_alpha_wallets",
-    "Robinhood Chain smart-money wallet ranking — trader wallets ranked by realized on-chain performance. Wallets are effective trading accounts (the ERC-4337 userOp sender where a trade was bundled, not the bundler that relayed it), so relayer addresses do not appear as traders. net_eth is realized net flow (sell − buy); win_rate is the share of traded tokens taken out profitably; likely_bot flags atomic-arb/MM fleets. memecoin_share = launchpad-token trade share — filter with min_memecoin_share to isolate memecoin traders, or max_avg_mc_usd for low-caps. Refreshed every 15 min. Tier: PRO+.",
+    "Robinhood Chain wallet ranking by observed ETH flow and win-rate heuristics. Wallets are effective trading accounts, not ERC-4337 relayers. net_eth is sell minus buy flow, NOT FIFO trading profit or current holdings value. win_rate is a token rollup heuristic; likely_bot flags atomic-arbitrage and market-maker fleets. memecoin_share filters launchpad-token activity. Refreshed every 15 min. Tier: PRO+.",
     {
       classification: z.enum(["all", "human", "bot", "smart_money"]).default("all").describe("human = not likely_bot; smart_money = human + net_eth ≥ 2 + win_rate ≥ 0.45"),
       identity: z.enum(["all", "known_kol", "unknown"]).default("all").describe("known_kol = already mapped to a tracked Solana KOL; unknown = net-new RHC smart money"),
       min_memecoin_share: z.number().min(0).max(1).optional().describe("Minimum share of trades in launchpad memecoins (0.7 ≈ mostly-memecoin)"),
       max_avg_mc_usd: z.number().optional().describe("Maximum average market cap traded — filter to low-cap degens"),
-      min_net_eth: z.number().optional().describe("Minimum realized net ETH flow"),
+      min_net_eth: z.number().optional().describe("Minimum observed net ETH flow, not profit"),
       min_win_rate: z.number().min(0).max(1).optional().describe("Minimum win rate (0-1)"),
       max_win_rate: z.number().min(0).max(1).optional().describe("Maximum win rate (0-1)"),
       min_trades: z.number().min(0).optional().describe("Minimum trade count"),
@@ -899,7 +899,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_wallet_pnl",
-    "Robinhood Chain wallet FIFO cost-basis PnL over 90 days — realized/unrealized split, a daily realized curve (pnl_curve), every closed position with roi_pct and hold_minutes, and every open position marked to the current price. Same FIFO implementation as the Solana /wallet/{address}/pnl, so the two chains are directly comparable. IMPORTANT: notes.cost_basis_observable_from is the date the window opens — buys before it are invisible to cost basis, which is why a long-held position can appear as a sell with no matching buy. Check notes.partial before quoting totals. Amounts are ETH. Tier: PRO+.",
+    "Robinhood Chain wallet trading profit over observed trades in the last 90 days, in ETH. Sales match earlier buys using FIFO; sales without observed purchase cost have unknown profit. Unrealized figures value recorded DEX buys not sold in recorded DEX trades, not verified current holdings. Use rhc_wallet_positions for current on-chain balances and known-cost value still held. notes.cost_basis_observable_from marks the earliest usable purchase. Check notes.partial for the trade cap. Tier: PRO+.",
     {
       address: z.string().describe("Wallet EVM address (0x, 40 hex)"),
     },
@@ -911,7 +911,7 @@ function registerTools(server: McpServer) {
 
   server.tool(
     "rhc_wallet_positions",
-    "Robinhood Chain wallet open positions — FIFO-open positions (DEX buys not matched by a DEX sell) marked to the current price, each checked against the chain. Same FIFO pass as rhc_wallet_pnl without the curve and closed positions; use this for 'what is this wallet in right now'. IMPORTANT: a FIFO-open position is not a balance — read positions[].holding_status: HELD, PARTIALLY_REDUCED, TRANSFERRED_OR_DISPOSED (sent away, balance 0), EXTERNAL_INFLOW (more than was bought; the excess has no cost basis) or BALANCE_UNVERIFIED (read failed: no value, never assume held); current_onchain_balance is the balanceOf from our node and summary.holdings.verified_value_eth counts proven balances only. IMPORTANT: positions[].liquidity_basis='v4_virtual_ceiling' means liquidity_usd is a bonding-curve VIRTUAL ceiling, not withdrawable TVL — never size an exit against it; 'measured' means real pool reserves. summary.unpriced_positions are excluded from the value and unrealized totals. Amounts are ETH. Tier: PRO+.",
+    "Robinhood Chain recorded open trade positions, each checked against the current on-chain balance. A DEX buy not matched by a DEX sale can remain open after a transfer out; a transfer in can add tokens without known purchase cost. Read positions[].holding_status and current_onchain_balance for holdings; summary.holdings.verified_value_eth counts proven, priced balances and unrealized_known_eth covers the known-cost portion still held. Trade-derived summary totals retain their older meaning. Check liquidity_basis before using a liquidity figure for exit sizing. Amounts are ETH. Tier: PRO+.",
     {
       address: z.string().describe("Wallet EVM address (0x, 40 hex)"),
     },
@@ -1408,11 +1408,11 @@ const TOOL_CARDS = [
   { name: "rhc_token_bundles", description: "Every coordinated same-block buy cluster on an RHC token, launch AND later, with new wallets, sells since (exit) and optional held_now. PRO+." },
   { name: "rhc_token_bundle_share", description: "Share of supply all RHC bundle accounts hold right now (balanceOf), null unless every account was read. PRO+." },
   { name: "rhc_token_kol_trades", description: "Every tracked-KOL trade on one RHC token in one payload, optional current balances. BASIC delayed, PRO+ live." },
-  { name: "rhc_token_top_traders", description: "Top traders of an RHC token by REALIZED eth (sell−buy, not PnL) + reputation. PRO+." },
+  { name: "rhc_token_top_traders", description: "Wallets ranked by observed ETH flow (sell−buy, not profit); separate FIFO profit may be partial. PRO+." },
   { name: "rhc_token_early_buyers", description: "First buyers of an RHC token, ranked, with still-holding status. PRO+." },
   { name: "rhc_token_flow", description: "RHC net buy/sell by cohort; net_eth = sell−buy so positive = distributing. PRO+." },
   { name: "rhc_token_peak_history", description: "RHC peak MC + drawdown + high-water curve; recorded vs observed peak. PRO+." },
-  { name: "rhc_token_risk", description: "RHC EVM-native risk computed live — proxy, LP custody, live honeypot sell-sim. PRO+." },
+  { name: "rhc_token_risk", description: "RHC EVM-native risk computed live — proxy, LP custody, live honeypot sell-sim; buy/sell tax when enabled. Score covers contract + sellability until risk v2. PRO+." },
   { name: "rhc_token_holders", description: "RHC exact holders + concentration from Transfer-log replay, supply-reconciled, plus holder_growth (1h/24h/7d entered / exited / net). PRO+." },
   { name: "rhc_deployer_leaderboard", description: "RHC deployers ranked by reputation — tier rides runner_rate ($100K) + 24h history." },
   { name: "rhc_deployer_profile", description: "Single RHC deployer profile + 50 most recent tokens." },

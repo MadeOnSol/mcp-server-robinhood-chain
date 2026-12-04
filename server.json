@@ -6,12 +6,12 @@
     "url": "https://github.com/madeonsol/mcp-server-robinhood-chain.git",
     "source": "github"
   },
-  "version": "0.16.1",
+  "version": "0.16.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "mcp-server-robinhood-chain",
-      "version": "0.16.1",
+      "version": "0.16.2",
       "transport": {
         "type": "stdio"
       }
